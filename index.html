@@ -1347,6 +1347,8 @@ function entryQr() {
       var cm = c.match(/^([A-Z]+)-?0*(\d+)$/);
       return !!(qn && cm && qn[1] === cm[1] && qn[2] === cm[2]);
     }).slice(0, 30);
+    // 探して1人だけになったら、その人を紹介者にする（担当の候補もすぐ変わる。12/1）
+    if (q2 && list.length === 1 && st.r !== list[0] && st.autoQ !== q2) { st.r = list[0]; st.autoQ = q2; }
     $q('eqc').innerHTML = list.map(function (c) {
       return '<button data-r="' + esc(c) + '" class="' + (c === st.r ? 'on' : '') + '">' + esc(byCode[c].name) + '（' + esc(c) + '）' + (c === me ? '　自分' : '') + '</button>';
     }).join('') || '<p style="font-size:13px;color:#777;margin:4px 0">見つかりません。組織の外の人のときは、選ばずにQRを出すとお客様が名前を入れます。</p>';
