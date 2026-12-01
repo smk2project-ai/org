@@ -1309,11 +1309,17 @@ function entryQr() {
   var allAdvs = D.advisors || [];
   // 出すアドバイザー：松下・内山はいつも、自分から上の線の人、自分より下で選んだ紹介者の上にいる人（11/19）
   function chainOf(c) { var s = {}, n = 0; while (c && byCode[c] && !s[c] && n < 50) { s[c] = true; if (c === me) break; c = byCode[c].parent; n++; } return s; }
-  function advsNow() { var ch = chainOf(st.r || me); return allAdvs.filter(function (a) { return a.always || a.up || ch[a.code]; }); }
-  var st = { r: coHidden(me) ? '' : me, m: 'a', z: '1', q: '', a: '' };
+  // 出す区分（12/1）：紹介者の区分（J-005 なら J）が入っているアドバイザーも出す。MK2（内山さん）はいつも最後
+  function advsNow() {
+    var ch = chainOf(st.r || me), kb = ((st.r || me).match(/^[A-Z]+/) || [''])[0];
+    var list = allAdvs.filter(function (a) { return !a.always && ((a.near && (a.up || ch[a.code])) || (kb && (a.kubun || []).indexOf(kb) !== -1)); });
+    return list.concat(allAdvs.filter(function (a) { return a.always; }));
+  }
+  // 基本は確認Zoomなし・その場で申込サイト（12/1 ユーザー）。前に選んだものがあればそれ
+  var st = { r: coHidden(me) ? '' : me, m: 'b', z: '0', q: '', a: '' };
   function fixAdv() { var list = advsNow(); if (!list.some(function (a) { return a.code === st.a; })) st.a = list.some(function (a) { return a.code === me; }) ? me : ''; }
   fixAdv();   // 本人がアドバイザーなら本人
-  try { var lm = localStorage.getItem('entryMode2'); st.m = lm === 'b' || lm === 'c' ? lm : 'a'; st.z = localStorage.getItem('entryZoom') === '0' ? '0' : '1'; } catch (_) {}
+  try { var lm = localStorage.getItem('entryMode3'); st.m = lm === 'a' || lm === 'c' ? lm : 'b'; st.z = localStorage.getItem('entryZoom3') === '1' ? '1' : '0'; } catch (_) {}
   var m = document.createElement('div');
   m.className = 'modal eqr';
   m.innerHTML = '<div class="box"><h2>お客様登録のQR</h2>' +
@@ -1332,7 +1338,15 @@ function entryQr() {
   function advBook() { return (D.advisors || []).some(function (a) { return a.code === st.a && a.book; }); }
   function url() { return ENTRY_LIFF + '?a=' + encodeURIComponent(st.a) + (st.r ? '&r=' + encodeURIComponent(st.r) : '') + (st.m === 'a' ? '&m=a' : '&m=' + st.m + '&z=' + st.z); }
   function draw() {
-    var list = pool.filter(function (c) { return !st.q || (byCode[c].name + c).toLowerCase().indexOf(st.q.toLowerCase()) !== -1; }).slice(0, 30);
+    // ハイフンなし（J005）・全角・空白ありでも探せるように（12/1）
+    var nq = function (t) { return String(t || '').normalize('NFKC').toUpperCase().replace(/[\s\-‐−ー–—]/g, ''); };
+    var q2 = nq(st.q), qn = q2.match(/^([A-Z]+)0*(\d+)$/);
+    var list = pool.filter(function (c) {
+      if (!q2) return true;
+      if (nq(byCode[c].name + c).indexOf(q2) !== -1) return true;
+      var cm = c.match(/^([A-Z]+)-?0*(\d+)$/);
+      return !!(qn && cm && qn[1] === cm[1] && qn[2] === cm[2]);
+    }).slice(0, 30);
     $q('eqc').innerHTML = list.map(function (c) {
       return '<button data-r="' + esc(c) + '" class="' + (c === st.r ? 'on' : '') + '">' + esc(byCode[c].name) + '（' + esc(c) + '）' + (c === me ? '　自分' : '') + '</button>';
     }).join('') || '<p style="font-size:13px;color:#777;margin:4px 0">見つかりません。組織の外の人のときは、選ばずにQRを出すとお客様が名前を入れます。</p>';
@@ -1358,8 +1372,8 @@ function entryQr() {
     var r = e.target.closest('[data-r]'), mm = e.target.closest('[data-m]'), ad = e.target.closest('[data-adv]'), zz = e.target.closest('[data-z]');
     if (ad) { st.a = ad.dataset.adv; draw(); }
     else if (r) { st.r = st.r === r.dataset.r ? '' : r.dataset.r; draw(); }
-    else if (mm) { if (mm.disabled) return; st.m = mm.dataset.m; try { localStorage.setItem('entryMode2', st.m); } catch (_) {} draw(); }
-    else if (zz) { st.z = zz.dataset.z; try { localStorage.setItem('entryZoom', st.z); } catch (_) {} draw(); }
+    else if (mm) { if (mm.disabled) return; st.m = mm.dataset.m; try { localStorage.setItem('entryMode3', st.m); } catch (_) {} draw(); }
+    else if (zz) { st.z = zz.dataset.z; try { localStorage.setItem('entryZoom3', st.z); } catch (_) {} draw(); }
     else if (e.target === m || e.target.id === 'eqclose') m.remove();
     else if (e.target.id === 'eqcopy') {
       var u = url();
